@@ -606,20 +606,27 @@ function gridText(grid, width, height) {
 }
 
 // Work-budget table (deterministic, a function of puzzle size only):
-//   budget = min(60000 + 260 * width * height, 200000) counted line solves.
+//   budget = min(60000 + 260 * width * height, 200000) counted line solves,
+//   except the big tier (a side of 60 or more), which is capped at 100000.
 //   Examples: 10x10 -> 86000, 20x20 -> 164000, 30x30 -> 200000 (capped),
-//   60x70 -> 200000 (capped hard — that tier's search tree is far too
-//   big to finish in the wall, so a capped puzzle fails fast instead
-//   of eating the whole run). The cap keeps the full set inside the
-//   60 s wall. Root probing is capped at 3/4 of the budget and shares
-//   the same budget as DFS, so a puzzle's total work never exceeds
-//   `limit`; DFS additionally stops at 40000 nodes. On exhaustion (or
-//   a contradictory input) solve() falls back to a best-effort
-//   propagation pass (fresh 200000 budget) and the driver still writes
-//   a well-formed grid — never a crash, never a missing file.
+//   44x43 -> 200000, 60x70 -> 100000 (big-tier cap).
+//   Calibration (measured 2 Dec on this VM): the most work any solved
+//   practice instance needed was 75217 (i005, 44x43); the next was 8306
+//   (i006) and the small tiers under 1000. The big tier's cap of 100000
+//   sits ~33% above that largest solved work, yet halves the burn of a
+//   capped big puzzle (~2.8 s instead of ~5.5 s): no 60-70 instance has
+//   ever been solved by this solver, even with a 20M-work budget (i007
+//   unsolved in 300 s), so the lower cap costs ~zero score and keeps a
+//   full set well inside the 60 s wall. Root probing is capped at 3/4 of
+//   the budget and shares the same budget as DFS, so a puzzle's total
+//   work never exceeds `limit`; DFS additionally stops at 40000 nodes.
+//   On exhaustion (or a contradictory input) solve() falls back to a
+//   best-effort propagation pass (fresh 200000 budget) and the driver
+//   still writes a well-formed grid — never a crash, never a missing file.
 function budgetFor(width, height) {
   const area = width * height;
   const budget = 60000 + 260 * area;
+  if (Math.max(width, height) >= 60) return Math.min(budget, 100000);
   return Math.min(budget, 200000);
 }
 
@@ -637,9 +644,17 @@ for (const id of readdirSync(INPUT_DIR).sort()) {
     const puzzle = parsePuzzle(readFileSync(join(INPUT_DIR, id, 'puzzle.txt'), 'utf8'));
     width = puzzle.width;
     height = puzzle.height;
-    const solver = new Solver(width, height, puzzle.rows, puzzle.cols);
-    const result = solver.solve(budgetFor(width, height));
-    text = gridText(result.grid, width, height);
+    if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) {
+      // Non-finite / non-positive size (e.g. a "garbage" header parses to
+      // NaN): fall back to a valid 1x1 grid, as for an unparsable file.
+      width = 1;
+      height = 1;
+      text = gridText(new Int8Array(1), 1, 1);
+    } else {
+      const solver = new Solver(width, height, puzzle.rows, puzzle.cols);
+      const result = solver.solve(budgetFor(width, height));
+      text = gridText(result.grid, width, height);
+    }
   } catch {
     // Never crash and never leave an instance unanswered: emit a
     // well-formed grid of the parsed size (or 1x1 if unparsable).
