@@ -642,12 +642,18 @@ function gridText(grid, width, height) {
   return out.join('\n') + '\n';
 }
 
-// Work budget per puzzle, by area: small puzzles need little, big ones
-// get the bulk — but the 60-70 tier is capped hard, because its search
-// tree is far too big to finish in the wall: a capped puzzle fails
-// fast (best-effort grid) instead of eating the whole run. The cap is
-// sized so the whole set stays comfortably inside the 60 s wall.
-// Deterministic — a function of the puzzle size only.
+// Work-budget table (deterministic, a function of puzzle size only):
+//   budget = min(60000 + 260 * width * height, 200000) counted line solves.
+//   Examples: 10x10 -> 86000, 20x20 -> 164000, 30x30 -> 200000 (capped),
+//   60x70 -> 200000 (capped hard — that tier's search tree is far too
+//   big to finish in the wall, so a capped puzzle fails fast instead
+//   of eating the whole run). The cap keeps the full set inside the
+//   60 s wall. Root probing is capped at 3/4 of the budget and shares
+//   the same budget as DFS, so a puzzle's total work never exceeds
+//   `limit`; DFS additionally stops at 40000 nodes. On exhaustion (or
+//   a contradictory input) solve() falls back to a best-effort
+//   propagation pass (fresh 200000 budget) and the driver still writes
+//   a well-formed grid — never a crash, never a missing file.
 function budgetFor(width, height) {
   const area = width * height;
   const budget = 60000 + 260 * area;
