@@ -634,7 +634,9 @@ const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
-chmodSync(OUTPUT_DIR, 0o755);
+// NOTE: never chmod OUTPUT_DIR itself — in the grader sandbox /output is
+// owned by root and chmod on it fails with EPERM (exit 1). Only the
+// per-instance folders/files inside it get chmodded (see below).
 
 for (const id of readdirSync(INPUT_DIR).sort()) {
   let width = 1;
