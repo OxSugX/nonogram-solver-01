@@ -442,43 +442,6 @@ class Solver {
     return best;
   }
 
-  // First unknown cell of the row/column with the fewest unknowns.
-  branchCell(grid) {
-    const W = this.W;
-    const H = this.H;
-    let best = -1;
-    let bestCount = Infinity;
-    for (let y = 0; y < H; y++) {
-      let n = 0;
-      let first = -1;
-      for (let x = 0; x < W; x++) {
-        if (grid[y * W + x] === UNK) {
-          n++;
-          if (first < 0) first = y * W + x;
-        }
-      }
-      if (n > 0 && n < bestCount) {
-        bestCount = n;
-        best = first;
-      }
-    }
-    for (let x = 0; x < W; x++) {
-      let n = 0;
-      let first = -1;
-      for (let y = 0; y < H; y++) {
-        if (grid[y * W + x] === UNK) {
-          n++;
-          if (first < 0) first = y * W + x;
-        }
-      }
-      if (n > 0 && n < bestCount) {
-        bestCount = n;
-        best = first;
-      }
-    }
-    return best;
-  }
-
   // Depth-first search: propagate, then branch on the tightest line.
   // Its placements are enumerated (cap PLACEMENTS); each one is tried
   // with full propagation, contradictions are discarded, cells every
